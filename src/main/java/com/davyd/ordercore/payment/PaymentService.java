@@ -1,0 +1,72 @@
+package com.davyd.ordercore.payment;
+
+import com.davyd.ordercore.payment.dto.response.PaymentResponse;
+import com.davyd.ordercore.payment.exception.PaymentNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
+
+@Service
+@Transactional(readOnly = true)
+public class PaymentService {
+    private static final Set<String> SORT_FIELDS = Set.of("id", "price", "currency", "createdAt");
+    private final PaymentRepository paymentRepository;
+
+    public PaymentService(PaymentRepository paymentRepository) {
+        this.paymentRepository = paymentRepository;
+    }
+
+    public PaymentResponse getPayment(long id, long customerId) {
+        return toResponse(paymentRepository.findByIdAndOrder_Customer_Id(id, customerId)
+                .orElseThrow(() -> new PaymentNotFoundException(id)));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public PaymentResponse getPaymentForAdmin(long id) {
+        return toResponse(paymentRepository.findById(id)
+                .orElseThrow(() -> new PaymentNotFoundException(id)));
+    }
+
+    public Page<PaymentResponse> getPayments(long customerId, PaymentStatus status, Pageable pageable) {
+        Pageable paymentPage = paymentPage(pageable);
+        Page<Payment> payments = status == null
+                ? paymentRepository.findByOrder_Customer_Id(customerId, paymentPage)
+                : paymentRepository.findByOrder_Customer_IdAndStatus(customerId, status, paymentPage);
+        return payments.map(this::toResponse);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<PaymentResponse> getPaymentsForAdmin(PaymentStatus status, Pageable pageable) {
+        Pageable paymentPage = paymentPage(pageable);
+        Page<Payment> payments = status == null
+                ? paymentRepository.findAll(paymentPage)
+                : paymentRepository.findByStatus(status, paymentPage);
+        return payments.map(this::toResponse);
+    }
+
+    private Pageable paymentPage(Pageable pageable) {
+        Sort sort = pageable.getSort();
+        for (Sort.Order order : sort) {
+            if (!SORT_FIELDS.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Unsupported payment sort field");
+            }
+        }
+        if (sort.isUnsorted()) {
+            sort = Sort.by("id");
+        } else if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id"));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+    }
+
+    private PaymentResponse toResponse(Payment payment) {
+        return new PaymentResponse(payment.getId(), payment.getOrder().getId(), payment.getPrice(),
+                payment.getCurrency(), payment.getStatus(), payment.getCreatedAt());
+    }
+}

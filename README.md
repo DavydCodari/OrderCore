@@ -9,6 +9,15 @@ Both endpoints accept zero-based `page` and `size` query parameters (for example
 `/product?page=0&size=20`) and return a page with product data and pagination
 metadata. Products are ordered by ID; custom sorting is not supported.
 
+## Payment listings
+
+`GET /payments` requires authentication. Customers see their own payments; admins
+see all payments. Use `page` and `size` for pagination and an optional `status`
+filter (for example, `status=PENDING`). Use `sort` with `id`, `price`, `currency`,
+or `createdAt`, optionally followed by `,asc` or `,desc`; multiple `sort` parameters
+are supported. For example: `/payments?status=COMPLETED&sort=createdAt,desc`.
+The default order is ascending ID, which is also used to break sort ties.
+
 ## Tests and coverage
 
 Run `./gradlew test` (Windows: `.\gradlew.bat test`) to execute the unit tests

@@ -41,3 +41,18 @@ be committed. When launching from an IDE, set the working directory to the proje
 Flyway manages schema changes from `src/main/resources/db/migration` (for example,
 `V1__create_orders.sql`). Hibernate validates the resulting schema at startup;
 it does not create or update tables. Add migrations alongside your entities.
+
+## Simulated payments
+
+`POST /orders/{orderId}/payments` accepts `{"amount": 25.00, "currency": "EUR"}`
+for an authenticated customer's own `CREATED` order. It creates a payment initially
+marked `PENDING`, then immediately compares the supplied amount with the sum of
+the order item prices multiplied by their quantities. A sufficient amount produces
+`COMPLETED` and moves the order to `PROCESSING`; an insufficient amount produces
+`FAILED` and permits another attempt. The response is `201 Created` with the final
+payment and a `Location` header. Other order states return `409 Conflict`.
+
+This is a simulation: no funds are checked or transferred. Order prices do not yet
+have a currency, so the supplied three-uppercase-letter currency is recorded but
+not compared or converted. Pending is not externally observable in this synchronous
+transaction.

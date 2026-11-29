@@ -57,6 +57,13 @@ public class Payment {
         this.status = status;
     }
 
+    public void finish(boolean successful) {
+        if (status != PaymentStatus.PENDING) {
+            throw new IllegalStateException("Only pending payments can be finished");
+        }
+        status = successful ? PaymentStatus.COMPLETED : PaymentStatus.FAILED;
+    }
+
     public Long getId() {
         return id;
     }

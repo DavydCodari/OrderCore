@@ -7,6 +7,7 @@ import com.davyd.ordercore.order.exception.EmptyCartException;
 import com.davyd.ordercore.order.exception.InsufficientStockException;
 import com.davyd.ordercore.order.exception.ProductUnavailableException;
 import com.davyd.ordercore.payment.exception.PaymentCancellationException;
+import com.davyd.ordercore.payment.exception.PaymentCreationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -119,6 +120,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(OrderCancellationException.class)
     public ResponseEntity<ErrorResponse> handleOrderCancellation(OrderCancellationException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(createErrorResponse(HttpStatus.CONFLICT, exception.getMessage()));
+    }
+
+    @ExceptionHandler(PaymentCreationException.class)
+    public ResponseEntity<ErrorResponse> handlePaymentCreation(PaymentCreationException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(createErrorResponse(HttpStatus.CONFLICT, exception.getMessage()));
     }

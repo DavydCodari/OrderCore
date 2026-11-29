@@ -2,6 +2,7 @@ package com.davyd.ordercore.payment;
 
 import com.davyd.ordercore.payment.dto.response.PaymentResponse;
 import com.davyd.ordercore.payment.exception.PaymentNotFoundException;
+import com.davyd.ordercore.payment.exception.PaymentCancellationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,18 @@ public class PaymentService {
     public PaymentResponse getPayment(long id, long customerId) {
         return toResponse(paymentRepository.findByIdAndOrder_Customer_Id(id, customerId)
                 .orElseThrow(() -> new PaymentNotFoundException(id)));
+    }
+
+    @Transactional
+    public void cancelPayment(long id, long customerId) {
+        int updated = paymentRepository.cancelPendingPayment(id, customerId,
+                PaymentStatus.PENDING, PaymentStatus.CANCELLED);
+        if (updated == 0) {
+            if (!paymentRepository.existsByIdAndOrder_Customer_Id(id, customerId)) {
+                throw new PaymentNotFoundException(id);
+            }
+            throw new PaymentCancellationException();
+        }
     }
 
     @PreAuthorize("hasRole('ADMIN')")

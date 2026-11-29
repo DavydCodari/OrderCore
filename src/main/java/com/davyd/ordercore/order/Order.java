@@ -36,6 +36,13 @@ public class Order {
         this.status = status;
     }
 
+    public void startProcessing() {
+        if (status != OrderStatus.CREATED) {
+            throw new IllegalStateException("Only created orders can be processed");
+        }
+        status = OrderStatus.PROCESSING;
+    }
+
     public Long getId() {
         return id;
     }

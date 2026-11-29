@@ -1,5 +1,7 @@
 package com.davyd.ordercore.order;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +17,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findByCustomer_IdAndStatus(Long customerId, OrderStatus status, Pageable pageable);
 
     Optional<Order> findByIdAndCustomer_Id(long id, long customerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id and o.customer.id = :customerId")
+    Optional<Order> findForPayment(@Param("id") long id, @Param("customerId") long customerId);
 
     boolean existsByIdAndCustomer_Id(long id, long customerId);
 

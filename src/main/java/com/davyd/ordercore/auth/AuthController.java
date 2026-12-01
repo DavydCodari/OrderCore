@@ -61,16 +61,9 @@ public class AuthController {
 
     @Operation(
             summary = "Get a CSRF token",
-            description = "Returns a CSRF token and its header and parameter names. "
-                    + "Keep the session cookie and send the token in the indicated header for state-changing requests. "
-                    + "Fetch a new token after login or registration.",
-            responses = @ApiResponse(
-                    responseCode = "200",
-                    description = "CSRF token retrieved successfully",
-                    content = @Content(mediaType = "application/json",
-                            schema = @Schema(implementation = CsrfToken.class))
-            )
-    )
+            description = "Returns a CSRF token and its header and parameter names. Keep the session cookie and send the token " +
+                    "in the indicated header for state-changing requests. Fetch a new token after login or registration.",
+            responses = @ApiResponse(responseCode = "200", description = "CSRF token retrieved", content = @Content(schema = @Schema(implementation = CsrfToken.class))))
     @GetMapping("/csrf")
     @PreAuthorize("permitAll()")
     public ResponseEntity<CsrfToken> csrf(@Parameter(hidden = true) CsrfToken csrfToken){
@@ -78,42 +71,18 @@ public class AuthController {
     }
 
     @Operation(
-            summary = "Register a user",
-            description = "Creates a user and associated credentials with a hashed password. "
-                    + "Authenticates the new user and saves authentication in the HTTP session. "
-                    + "Requires a valid CSRF token. Returns the user profile without the password or password hash.",
+            summary = "Register an account",
+            description = "Creates a user, login credentials, and a shopping cart, then authenticates the user in an HTTP session. " +
+                    "Only anonymous clients may register. A valid CSRF token is required. The name must be nonblank and at most " +
+                    "100 characters; the email must be valid and unique; the password must be nonblank and 17 to 255 characters. " +
+                    "Keep the session cookie and fetch a new CSRF token after registration.",
             responses = {
-                    @ApiResponse(
-                            responseCode = "201",
-                            description = "User registered successfully",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = UserResponse.class))
-                    ),
-                    @ApiResponse(
-                            responseCode = "400",
-                            description = "Invalid registration data",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class))
-                    ),
-                    @ApiResponse(
-                            responseCode = "503",
-                            description = "Account created, but automatic login failed; log in separately",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class))
-                    ),
-                    @ApiResponse(
-                            responseCode = "403",
-                            description = "Access denied, including a missing or invalid CSRF token",
-                            content = @Content
-                    ),
-                    @ApiResponse(
-                            responseCode = "409",
-                            description = "Email already exists or a data integrity constraint is violated",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class))
-                    )
-            }
-    )
+                    @ApiResponse(responseCode = "201", description = "Account created and user authenticated", content = @Content(schema = @Schema(implementation = UserResponse.class))),
+                    @ApiResponse(responseCode = "400", description = "Invalid registration data", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or client is already authenticated"),
+                    @ApiResponse(responseCode = "409", description = "Email already exists or registration conflicts with existing data", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "503", description = "Account created, but automatic login failed; log in separately", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @PostMapping("/register")
     @PreAuthorize("isAnonymous()")
     public ResponseEntity<?> register(
@@ -148,23 +117,16 @@ public class AuthController {
 
     @Operation(
             summary = "Log in",
-            description = "Authenticates using email and password and saves authentication in the HTTP session. "
-                    + "Requires a valid CSRF token. Keep the JSESSIONID cookie for subsequent requests "
-                    + "and fetch a new CSRF token after successful login.",
+            description = "Authenticates an anonymous client using email and password and saves authentication in an HTTP session. " +
+                    "A valid CSRF token is required. Keep the session cookie and fetch a new CSRF token after successful login. " +
+                    "Returns the authenticated user's profile.",
             responses = {
-                    @ApiResponse(responseCode = "200", description = "User logged in successfully",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = UserResponse.class))),
-                    @ApiResponse(responseCode = "400", description = "Invalid login request",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class))),
-                    @ApiResponse(responseCode = "401", description = "Authentication failed",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class))),
-                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token",
-                            content = @Content)
-            }
-    )
+                    @ApiResponse(responseCode = "200", description = "User authenticated", content = @Content(schema = @Schema(implementation = UserResponse.class))),
+                    @ApiResponse(responseCode = "400", description = "Invalid login request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "401", description = "Invalid email or password", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or client is already authenticated"),
+                    @ApiResponse(responseCode = "404", description = "Authenticated user no longer exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @PostMapping("/login")
     @PreAuthorize("isAnonymous()")
     public ResponseEntity<UserResponse> login(
@@ -182,18 +144,12 @@ public class AuthController {
 
     @Operation(
             summary = "Get the current user",
-            description = "Returns the profile of the user authenticated by the session cookie.",
+            description = "Returns the profile of the user authenticated by the current HTTP session.",
             responses = {
-                    @ApiResponse(responseCode = "200", description = "Current user retrieved successfully",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = UserResponse.class))),
-                    @ApiResponse(responseCode = "401", description = "Authentication required",
-                            content = @Content),
-                    @ApiResponse(responseCode = "404", description = "User no longer exists",
-                            content = @Content(mediaType = "application/json",
-                                    schema = @Schema(implementation = ErrorResponse.class)))
-            }
-    )
+                    @ApiResponse(responseCode = "200", description = "Current user retrieved", content = @Content(schema = @Schema(implementation = UserResponse.class))),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "User no longer exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserResponse> me(

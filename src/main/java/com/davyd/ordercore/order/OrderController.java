@@ -2,7 +2,13 @@ package com.davyd.ordercore.order;
 
 import com.davyd.ordercore.order.dto.response.OrderResponse;
 import com.davyd.ordercore.security.principal.OrderCorePrincipal;
+import com.davyd.ordercore.common.exception.dto.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 
+@Tag(name = "Orders", description = "Create and manage the authenticated user's orders")
 @RestController
 @RequestMapping("/orders")
 @PreAuthorize("isAuthenticated()")
@@ -21,6 +28,18 @@ public class OrderController {
         this.orderService = orderService;
     }
 
+    @Operation(
+            summary = "Create an order from the shopping cart",
+            description = "Creates an order in CREATED status from the authenticated user's cart, using the current product prices, " +
+                    "and clears the cart after successful creation. The cart must contain items, and each product must be visible " +
+                    "and have sufficient stock. Requires a valid CSRF token. Returns the order and its URL in the Location header.",
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Order created", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
+                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "Shopping cart does not exist", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "409", description = "Cart is empty, a product is unavailable or has insufficient stock, or the request conflicts with a concurrent operation or existing data", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal) {
@@ -28,34 +47,73 @@ public class OrderController {
         return ResponseEntity.created(URI.create("/orders/" + order.id())).body(order);
     }
 
+    @Operation(
+            summary = "Get an order",
+            description = "Returns an order belonging to the authenticated user, including its items ordered by item ID.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Order retrieved", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "Order does not exist in the current user's orders", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @GetMapping("/{id}")
     public ResponseEntity<OrderResponse> getOrder(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
-            @PathVariable Long id) {
+            @Parameter(description = "Order ID", required = true) @PathVariable Long id) {
         return ResponseEntity.ok(orderService.getOrder(principal.getUserId(), id));
     }
 
+    @Operation(
+            summary = "List the current user's orders",
+            description = "Returns a page of the authenticated user's orders, optionally filtered by status. " +
+                    "Page numbers are zero-based; results are sorted by ID, regardless of the requested sort order.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Page of orders retrieved"),
+                    @ApiResponse(responseCode = "400", description = "Invalid status or pagination parameters"),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content)
+            })
     @GetMapping
     public ResponseEntity<Page<OrderResponse>> getOrders(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
-            @RequestParam(required = false) OrderStatus orderStatus,
+            @Parameter(description = "Optional order status filter") @RequestParam(required = false) OrderStatus orderStatus,
             Pageable pageable
     ) {
         return ResponseEntity.ok(orderService.getOrders(pageable, principal.getUserId(), orderStatus));
     }
 
+    @Operation(
+            summary = "Cancel an order",
+            description = "Changes an order belonging to the authenticated user from CREATED to CANCELLED. " +
+                    "Requires a valid CSRF token.",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "Order cancelled", content = @Content),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
+                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "Order does not exist in the current user's orders", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "409", description = "Order cannot be cancelled in its current state or the request conflicts with a concurrent operation", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @PatchMapping("/{id}/cancel")
     public ResponseEntity<Void> cancelOrder(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
-            @PathVariable Long id) {
+            @Parameter(description = "Order ID", required = true) @PathVariable Long id) {
         orderService.cancelOrder(principal.getUserId(), id);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(
+            summary = "Confirm order delivery",
+            description = "Changes an order belonging to the authenticated user from PROCESSING to DELIVERED. " +
+                    "Requires a valid CSRF token.",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "Delivery confirmed", content = @Content),
+                    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
+                    @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "Order does not exist in the current user's orders", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "409", description = "Delivery cannot be confirmed in the order's current state or the request conflicts with a concurrent operation", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            })
     @PatchMapping("/{id}/deliver")
     public ResponseEntity<Void> confirmDelivery(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
-            @PathVariable Long id) {
+            @Parameter(description = "Order ID", required = true) @PathVariable Long id) {
         orderService.confirmDelivery(principal.getUserId(), id);
         return ResponseEntity.noContent().build();
     }

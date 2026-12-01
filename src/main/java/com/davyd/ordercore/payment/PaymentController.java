@@ -1,6 +1,5 @@
 package com.davyd.ordercore.payment;
 
-import com.davyd.ordercore.order.OrderService;
 import com.davyd.ordercore.payment.dto.request.CreatePaymentRequest;
 import com.davyd.ordercore.payment.dto.response.PaymentResponse;
 import com.davyd.ordercore.security.principal.OrderCorePrincipal;
@@ -17,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 
 @RestController
-@RequestMapping("/payments")
 @PreAuthorize("isAuthenticated()")
 public class PaymentController {
     private final PaymentService paymentService;
@@ -26,15 +24,15 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    @PostMapping
-    public ResponseEntity<PaymentResponse> create(@PathVariable long orderId,
+    @PostMapping("/orders/{orderId}/payments")
+    public ResponseEntity<PaymentResponse> createPayment(@PathVariable long orderId,
                                                   @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
                                                   @Valid @RequestBody CreatePaymentRequest request) {
         var payment = paymentService.create(orderId, principal.getUserId(), request.amount(), request.currency());
         return ResponseEntity.created(URI.create("/payments/" + payment.id())).body(payment);
     }
 
-    @GetMapping
+    @GetMapping("/payments")
     public ResponseEntity<Page<PaymentResponse>> getPayments(
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
             @RequestParam(required = false) PaymentStatus status,
@@ -45,7 +43,7 @@ public class PaymentController {
         return ResponseEntity.ok(payments);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/payments/{id}")
     public ResponseEntity<PaymentResponse> getPayment(
             @PathVariable Long id,
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal) {
@@ -55,7 +53,7 @@ public class PaymentController {
         return ResponseEntity.ok(payment);
     }
 
-    @PatchMapping("/{id}/cancel")
+    @PatchMapping("/payments/{id}/cancel")
     public ResponseEntity<Void> cancelPayment(
             @PathVariable Long id,
             @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal) {

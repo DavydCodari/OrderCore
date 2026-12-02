@@ -34,12 +34,12 @@ class ProductVisibilityTest {
         assertFalse(service.getProductForAdmin(7).visible());
     }
 
-    @Test void productListingsUseVisibilityFilterAndFixedPaginationOrder() {
+    @Test void productListingsUseVisibilityFilterAndRequestedSortWithIdTieBreaker() {
         var repository = mock(ProductRepository.class);
         var visible = new Product("Visible", null, BigDecimal.ONE, 3);
         var hidden = new Product("Hidden", null, BigDecimal.ONE, 3);
         hidden.update(null, null, null, null, false);
-        var expectedPage = PageRequest.of(1, 2, Sort.by("id"));
+        var expectedPage = PageRequest.of(1, 2, Sort.by("name").and(Sort.by("id")));
         when(repository.findByVisibleTrue(expectedPage)).thenReturn(new PageImpl<>(List.of(visible), expectedPage, 3));
         when(repository.findAll(expectedPage)).thenReturn(new PageImpl<>(List.of(visible, hidden), expectedPage, 4));
         var service = new ProductService(repository, new ProductMapper());

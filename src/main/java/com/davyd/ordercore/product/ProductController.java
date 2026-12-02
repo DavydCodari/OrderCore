@@ -74,8 +74,12 @@ public class ProductController {
     @Operation(
             summary = "List visible products",
             description = "Returns a page of visible products. This endpoint is public. Page numbers are zero-based; " +
-                    "results are sorted by ID, regardless of the requested sort order.",
-            responses = @ApiResponse(responseCode = "200", description = "Page of visible products retrieved"))
+                    "supported sort fields are id, name, description, price, stockQuantity and createdAt. " +
+                    "Sorting defaults to ascending id and uses ascending id as a tie-breaker when omitted.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Page of visible products retrieved"),
+                    @ApiResponse(responseCode = "400", description = "Invalid pagination or sort parameters")
+            })
     @GetMapping
     @PreAuthorize("permitAll()")
     public ResponseEntity<Page<ProductResponse>> getProducts(Pageable pageable) {
@@ -85,9 +89,11 @@ public class ProductController {
     @Operation(
             summary = "List all products",
             description = "Returns a page of products, including hidden products. Requires an administrator session. " +
-                    "Page numbers are zero-based; results are sorted by ID, regardless of the requested sort order.",
+                    "Page numbers are zero-based. Supported sort fields are id, name, description, price, stockQuantity " +
+                    "and createdAt. Sorting defaults to ascending id and uses ascending id as a tie-breaker when omitted.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Page of products retrieved"),
+                    @ApiResponse(responseCode = "400", description = "Invalid pagination or sort parameters"),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
                     @ApiResponse(responseCode = "403", description = "Administrator role required")
             })

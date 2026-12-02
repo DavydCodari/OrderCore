@@ -17,7 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 
-@Tag(name = "Orders", description = "Create and manage the authenticated user's orders")
+@Tag(name = "Orders", description = "Create and manage the authenticated user's orders. Prices are in USD.")
 @RestController
 @RequestMapping("/orders")
 @PreAuthorize("isAuthenticated()")

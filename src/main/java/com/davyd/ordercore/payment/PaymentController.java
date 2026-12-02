@@ -36,8 +36,8 @@ public class PaymentController {
             description = "Creates and immediately evaluates a payment for an order belonging to the authenticated user. " +
                     "The order must be in CREATED status and contain items. An amount at least equal to the order total results " +
                     "in a COMPLETED payment and moves the order to PROCESSING; a lower amount results in a FAILED payment. " +
-                    "The amount must be nonnegative with at most 10 integer digits and 2 decimal places; currency must contain " +
-                    "three uppercase letters. Requires a valid CSRF token. Returns the payment and its URL in the Location header.",
+                    "The amount is in USD and must be nonnegative with at most 10 integer digits and 2 decimal places. " +
+                    "Requires a valid CSRF token. Returns the payment and its URL in the Location header.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Payment created and evaluated", content = @Content(schema = @Schema(implementation = PaymentResponse.class))),
                     @ApiResponse(responseCode = "400", description = "Invalid payment data", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -50,7 +50,7 @@ public class PaymentController {
     public ResponseEntity<PaymentResponse> createPayment(@Parameter(description = "Order ID", required = true) @PathVariable long orderId,
                                                   @Parameter(hidden = true) @AuthenticationPrincipal OrderCorePrincipal principal,
                                                   @Valid @RequestBody CreatePaymentRequest request) {
-        var payment = paymentService.create(orderId, principal.getUserId(), request.amount(), request.currency());
+        var payment = paymentService.create(orderId, principal.getUserId(), request.amount());
         return ResponseEntity.created(URI.create("/payments/" + payment.id())).body(payment);
     }
 
@@ -58,7 +58,7 @@ public class PaymentController {
             summary = "List payments",
             description = "Returns a page of payments, optionally filtered by status. Administrators can view all payments; " +
                     "other users can view payments for their own orders. Page numbers are zero-based. Supported sort fields " +
-                    "are id, price, currency and createdAt; sorting defaults to id and uses id as a tie-breaker when omitted.",
+                    "are id, price and createdAt; sorting defaults to id and uses id as a tie-breaker when omitted. Amounts are in USD.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Page of payments retrieved"),
                     @ApiResponse(responseCode = "400", description = "Invalid status, pagination or sort parameters"),
@@ -78,7 +78,7 @@ public class PaymentController {
     @Operation(
             summary = "Get a payment",
             description = "Returns a payment by ID. Administrators can view any payment; other users can view payments " +
-                    "only for their own orders.",
+                    "only for their own orders. The amount is in USD.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Payment retrieved", content = @Content(schema = @Schema(implementation = PaymentResponse.class))),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),

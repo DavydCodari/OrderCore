@@ -22,7 +22,7 @@ import java.util.Set;
 @Service
 @Transactional(readOnly = true)
 public class PaymentService {
-    private static final Set<String> SORT_FIELDS = Set.of("id", "price", "currency", "createdAt");
+    private static final Set<String> SORT_FIELDS = Set.of("id", "price", "createdAt");
     private final PaymentRepository paymentRepository;
     private final OrderRepository orders;
     private final OrderItemRepository items;
@@ -36,7 +36,7 @@ public class PaymentService {
     }
 
     @Transactional
-    public PaymentResponse create(long orderId, long customerId, BigDecimal amount, String currency) {
+    public PaymentResponse create(long orderId, long customerId, BigDecimal amount) {
         var order = orders.findForPayment(orderId, customerId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
         if (order.getStatus() != OrderStatus.CREATED) {
@@ -49,14 +49,14 @@ public class PaymentService {
         BigDecimal total = orderItems.stream()
                 .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        var payment = paymentRepository.save(new Payment(order, amount, currency, PaymentStatus.PENDING));
+        var payment = paymentRepository.save(new Payment(order, amount, PaymentStatus.PENDING));
         boolean successful = amount.compareTo(total) >= 0;
         payment.finish(successful);
         if (successful) {
             order.startProcessing();
         }
         return new PaymentResponse(payment.getId(), order.getId(), payment.getPrice(),
-                payment.getCurrency(), payment.getStatus(), payment.getCreatedAt());
+                payment.getStatus(), payment.getCreatedAt());
     }
 
     public PaymentResponse getPayment(long id, long customerId) {
@@ -116,6 +116,6 @@ public class PaymentService {
 
     private PaymentResponse toResponse(Payment payment) {
         return new PaymentResponse(payment.getId(), payment.getOrder().getId(), payment.getPrice(),
-                payment.getCurrency(), payment.getStatus(), payment.getCreatedAt());
+                payment.getStatus(), payment.getCreatedAt());
     }
 }

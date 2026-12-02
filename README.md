@@ -127,7 +127,7 @@ Unless marked public, endpoints require an authenticated session. State-changing
 | Payments | `GET /payments`, `GET /payments/{id}` | View payments; admins can view all |
 | Payments | `PATCH /payments/{id}/cancel` | Cancel an eligible pending payment |
 
-Product and order lists accept zero-based `page` and `size` parameters and are ordered by ID. Orders optionally accept `orderStatus`. Payments accept `status` and `sort` (supported fields: `id`, `price`, `currency`, `createdAt`; for example `sort=createdAt,desc`). Payment sorting defaults to ID and uses ID to break ties.
+Product and order lists accept zero-based `page` and `size` parameters and support sorting. Orders optionally accept `orderStatus`. Payments accept `status` and `sort` (supported fields: `id`, `price`, `createdAt`; for example `sort=createdAt,desc`). Sorting defaults to ID and uses ID to break ties. All prices and payment amounts are in USD.
 
 The generated API description is available at `/v3/api-docs`, and Swagger UI at `/swagger-ui/index.html`. The current security configuration requires an authenticated session for these paths. Sign in through the API in the same browser session before opening them. The API validates request bodies and returns appropriate HTTP status codes for errors such as invalid input, unauthorized access, missing resources, and conflicting operations.
 
@@ -135,9 +135,9 @@ The generated API description is available at `/v3/api-docs`, and Swagger UI at 
 
 An order starts as `CREATED`. It can be cancelled in that state. A successful simulated payment moves it to `PROCESSING`, after which the customer can confirm delivery and move it to `DELIVERED`. Checkout checks stock but does not reserve or decrement it.
 
-To pay for a `CREATED` order, send `POST /orders/{orderId}/payments` with a body such as `{"amount":25.00,"currency":"EUR"}`, the session cookie, and a CSRF token. A successful creation returns `201 Created` with the payment and a `Location` header pointing to `/payments/{id}`.
+To pay for a `CREATED` order, send `POST /orders/{orderId}/payments` with a body such as `{"amount":25.00}`, the session cookie, and a CSRF token. A successful creation returns `201 Created` with the payment and a `Location` header pointing to `/payments/{id}`.
 
-The payment service creates a `PENDING` attempt and immediately compares the submitted amount with the sum of the order item prices multiplied by their quantities. An amount at least equal to the total produces `COMPLETED`; a lower amount produces `FAILED` and permits another attempt. The supplied three-letter currency is recorded, but order prices have no currency to compare or convert. No real funds are checked or transferred. Since processing is synchronous, the pending state is not externally observable during a normal creation transaction.
+The payment service creates a `PENDING` attempt and immediately compares the submitted amount with the sum of the order item prices multiplied by their quantities. An amount at least equal to the total produces `COMPLETED`; a lower amount produces `FAILED` and permits another attempt. No real funds are checked or transferred. Since processing is synchronous, the pending state is not externally observable during a normal creation transaction.
 
 Closing an account requires the current password and removes its credentials and cart. The user record, orders, and payments are retained.
 

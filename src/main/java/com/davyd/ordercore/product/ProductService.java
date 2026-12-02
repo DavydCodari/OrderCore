@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -18,6 +19,9 @@ public class ProductService {
     private final ProductRepository productRepository;
 
     private final ProductMapper productMapper;
+
+    private static final Set<String> SORT_FIELDS = Set.of("id", "name", "description", "price",
+            "stockQuantity", "createdAt");
 
     public ProductService(ProductRepository productRepository, ProductMapper productMapper){
         this.productRepository = productRepository;
@@ -41,7 +45,18 @@ public class ProductService {
     }
 
     private Pageable productPage(Pageable pageable) {
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
+        Sort sort = pageable.getSort();
+        for (Sort.Order order : sort) {
+            if (!SORT_FIELDS.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Unsupported product sort field");
+            }
+        }
+        if (sort.isUnsorted()) {
+            sort = Sort.by("id");
+        } else if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id"));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
     @PreAuthorize("hasRole('ADMIN')")

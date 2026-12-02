@@ -13,6 +13,7 @@ import com.davyd.ordercore.cart.exception.ShoppingCartNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +31,8 @@ public class OrderService {
     private final ShoppingCartRepository shoppingCartRepository;
     private final CartItemRepository cartItemRepository;
     private final EntityManager entityManager;
+
+    private static final Set<String> SORT_FIELDS = Set.of("id", "createdAt", "status");
 
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
                         OrderMapper orderMapper, ShoppingCartRepository shoppingCartRepository,
@@ -88,7 +91,18 @@ public class OrderService {
     }
 
     private Pageable orderPage(Pageable pageable) {
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
+        Sort sort = pageable.getSort();
+        for (Sort.Order order : sort) {
+            if (!SORT_FIELDS.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Unsupported order sort field");
+            }
+        }
+        if (sort.isUnsorted()) {
+            sort = Sort.by("id");
+        } else if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id"));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
     @Transactional

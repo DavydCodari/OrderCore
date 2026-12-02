@@ -49,7 +49,7 @@ public class OrderController {
 
     @Operation(
             summary = "Get an order",
-            description = "Returns an order belonging to the authenticated user, including its items ordered by item ID.",
+            description = "Returns an order belonging to the authenticated user. Its items are ordered by item ID ascending.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Order retrieved", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
@@ -65,10 +65,11 @@ public class OrderController {
     @Operation(
             summary = "List the current user's orders",
             description = "Returns a page of the authenticated user's orders, optionally filtered by status. " +
-                    "Page numbers are zero-based; results are sorted by ID, regardless of the requested sort order.",
+                    "Page numbers are zero-based. Supported sort fields are id, createdAt and status; sorting defaults " +
+                    "to ascending id and uses ascending id as a tie-breaker when omitted. Each order's items are ordered by item ID ascending.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Page of orders retrieved"),
-                    @ApiResponse(responseCode = "400", description = "Invalid status or pagination parameters"),
+                    @ApiResponse(responseCode = "400", description = "Invalid status, pagination or sort parameters"),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content)
             })
     @GetMapping

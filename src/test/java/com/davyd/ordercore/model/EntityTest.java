@@ -176,20 +176,16 @@ class EntityTest {
     class Payments {
         @Test void validatesAndStoresPayment() {
             Order order = order();
-            Payment payment = new Payment(order, PRICE, "EUR", PaymentStatus.PENDING);
+            Payment payment = new Payment(order, PRICE, PaymentStatus.PENDING);
             assertSame(order, payment.getOrder());
             assertEquals(PRICE, payment.getPrice());
-            assertEquals("EUR", payment.getCurrency());
             assertEquals(PaymentStatus.PENDING, payment.getStatus());
-            assertDoesNotThrow(() -> new Payment(order, BigDecimal.ZERO, "USD", PaymentStatus.COMPLETED));
-            assertDoesNotThrow(() -> new Payment(order, new BigDecimal("9999999999.99"), "USD", PaymentStatus.COMPLETED));
-            assertThrows(IllegalArgumentException.class, () -> new Payment(null, PRICE, "EUR", PaymentStatus.PENDING));
-            assertThrows(IllegalArgumentException.class, () -> new Payment(order, PRICE, "EUR", null));
-            for (String currency : new String[] {null, "", " ", "eu", "eur", "EURO", "E1R"}) {
-                assertThrows(IllegalArgumentException.class, () -> new Payment(order, PRICE, currency, PaymentStatus.PENDING));
-            }
+            assertDoesNotThrow(() -> new Payment(order, BigDecimal.ZERO, PaymentStatus.COMPLETED));
+            assertDoesNotThrow(() -> new Payment(order, new BigDecimal("9999999999.99"), PaymentStatus.COMPLETED));
+            assertThrows(IllegalArgumentException.class, () -> new Payment(null, PRICE, PaymentStatus.PENDING));
+            assertThrows(IllegalArgumentException.class, () -> new Payment(order, PRICE, null));
             for (BigDecimal price : new BigDecimal[] {null, new BigDecimal("-1"), new BigDecimal("1.001"), new BigDecimal("10000000000")}) {
-                assertThrows(IllegalArgumentException.class, () -> new Payment(order, price, "EUR", PaymentStatus.PENDING));
+                assertThrows(IllegalArgumentException.class, () -> new Payment(order, price, PaymentStatus.PENDING));
             }
         }
     }

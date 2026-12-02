@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 
-@Tag(name = "Products", description = "Browse products and manage the product catalog")
+@Tag(name = "Products", description = "Browse products and manage the product catalog. Prices are in USD.")
 @RestController
 @RequestMapping("/product")
 public class ProductController {

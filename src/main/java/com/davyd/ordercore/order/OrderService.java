@@ -7,11 +7,15 @@ import com.davyd.ordercore.order.exception.OrderDeliveryException;
 import com.davyd.ordercore.order.exception.EmptyCartException;
 import com.davyd.ordercore.order.exception.InsufficientStockException;
 import com.davyd.ordercore.order.exception.ProductUnavailableException;
+import com.davyd.ordercore.order.exception.ActiveOrderException;
 import com.davyd.ordercore.cart.CartItemRepository;
 import com.davyd.ordercore.cart.ShoppingCartRepository;
 import com.davyd.ordercore.cart.exception.ShoppingCartNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -25,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class OrderService {
+    private static final Duration RESERVATION_DURATION = Duration.ofMinutes(15);
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderMapper orderMapper;
@@ -53,18 +58,24 @@ public class OrderService {
         if (cartItems.isEmpty()) {
             throw new EmptyCartException();
         }
-        var order = orderRepository.save(new Order(cart.getCustomer(), OrderStatus.CREATED));
-        List<OrderItem> items = cartItems.stream().map(item -> {
+        if (orderRepository.existsByCustomer_IdAndStatus(customerId, OrderStatus.CREATED)) {
+            throw new ActiveOrderException();
+        }
+        cartItems.stream().sorted(Comparator.comparing(item -> item.getProduct().getId())).forEach(item -> {
             var product = item.getProduct();
-            entityManager.lock(product, LockModeType.OPTIMISTIC);
+            entityManager.refresh(product, LockModeType.PESSIMISTIC_WRITE);
             if (!product.isVisible()) {
                 throw new ProductUnavailableException(product.getId());
             }
             if (item.getQuantity() > product.getStockQuantity()) {
                 throw new InsufficientStockException(product.getId());
             }
-            return new OrderItem(product, order, item.getQuantity(), product.getPrice());
-        }).toList();
+            product.reserveStock(item.getQuantity());
+        });
+        var order = orderRepository.save(Order.withReservation(cart.getCustomer(), Instant.now().plus(RESERVATION_DURATION)));
+        List<OrderItem> items = cartItems.stream()
+                .map(item -> new OrderItem(item.getProduct(), order, item.getQuantity(), item.getProduct().getPrice()))
+                .toList();
         orderItemRepository.saveAll(items);
         orderItemRepository.flush();
         cartItemRepository.deleteItemsFromCart(customerId);
@@ -107,14 +118,32 @@ public class OrderService {
 
     @Transactional
     public void cancelOrder(long currentUserId, long orderId) {
-        int updated = orderRepository.cancelCreatedOrder(orderId, currentUserId,
-                OrderStatus.CREATED, OrderStatus.CANCELLED);
-        if (updated == 0) {
-            if (!orderRepository.existsByIdAndCustomer_Id(orderId, currentUserId)) {
-                throw new OrderNotFoundException(orderId);
-            }
+        Order order = orderRepository.findOwnedForUpdate(orderId, currentUserId)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
+        if (order.getStatus() != OrderStatus.CREATED) {
             throw new OrderCancellationException();
         }
+        closeReservation(order, Instant.now());
+    }
+
+    @Transactional
+    public void expireReservation(long orderId) {
+        Order order = orderRepository.findForUpdate(orderId).orElse(null);
+        Instant now = Instant.now();
+        if (order != null && order.getStatus() == OrderStatus.CREATED && !order.isPayableAt(now)) {
+            closeReservation(order, now);
+        }
+    }
+
+    private void closeReservation(Order order, Instant now) {
+        order.closeReservation(now);
+        orderItemRepository.findByOrder_IdOrderByIdAsc(order.getId()).stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .forEach(item -> {
+                    var product = item.getProduct();
+                    entityManager.refresh(product, LockModeType.PESSIMISTIC_WRITE);
+                    product.releaseStock(item.getQuantity());
+                });
     }
 
     @Transactional

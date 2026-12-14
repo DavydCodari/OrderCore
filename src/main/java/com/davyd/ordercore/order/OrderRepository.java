@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -20,15 +22,19 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id and o.customer.id = :customerId")
-    Optional<Order> findForPayment(@Param("id") long id, @Param("customerId") long customerId);
+    Optional<Order> findOwnedForUpdate(@Param("id") long id, @Param("customerId") long customerId);
 
     boolean existsByIdAndCustomer_Id(long id, long customerId);
 
-    @Modifying
-    @Query("update Order o set o.status = :cancelled where o.id = :id " +
-            "and o.customer.id = :customerId and o.status = :created")
-    int cancelCreatedOrder(@Param("id") long id, @Param("customerId") long customerId,
-                           @Param("created") OrderStatus created, @Param("cancelled") OrderStatus cancelled);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findForUpdate(@Param("id") long id);
+
+    boolean existsByCustomer_IdAndStatus(long customerId, OrderStatus status);
+
+    @Query("select o.id from Order o where o.status = :status and o.expiresAt <= :now order by o.expiresAt, o.id")
+    List<Long> findExpiredReservationIds(@Param("status") OrderStatus status, @Param("now") Instant now,
+                                         Pageable pageable);
 
     @Modifying
     @Query("update Order o set o.status = :delivered where o.id = :id " +

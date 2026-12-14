@@ -2,7 +2,6 @@ package com.davyd.ordercore.payment;
 
 import com.davyd.ordercore.order.OrderItemRepository;
 import com.davyd.ordercore.order.OrderRepository;
-import com.davyd.ordercore.order.OrderStatus;
 import com.davyd.ordercore.order.exception.OrderNotFoundException;
 import com.davyd.ordercore.payment.dto.response.PaymentResponse;
 import com.davyd.ordercore.payment.exception.PaymentCreationException;
@@ -17,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Set;
 
 @Service
@@ -37,9 +37,9 @@ public class PaymentService {
 
     @Transactional
     public PaymentResponse create(long orderId, long customerId, BigDecimal amount) {
-        var order = orders.findForPayment(orderId, customerId)
+        var order = orders.findOwnedForUpdate(orderId, customerId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
-        if (order.getStatus() != OrderStatus.CREATED) {
+        if (!order.isPayableAt(Instant.now())) {
             throw new PaymentCreationException();
         }
         var orderItems = items.findByOrder_IdOrderByIdAsc(orderId);

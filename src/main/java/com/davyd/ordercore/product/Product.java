@@ -100,6 +100,20 @@ public class Product {
         return createdAt;
     }
 
+    public void reserveStock(int quantity) {
+        if (quantity <= 0 || quantity > stockQuantity) {
+            throw new IllegalArgumentException("Invalid stock reservation quantity");
+        }
+        stockQuantity -= quantity;
+    }
+
+    public void releaseStock(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Release quantity must be positive");
+        }
+        stockQuantity = Math.addExact(stockQuantity, quantity);
+    }
+
     public Integer getStockQuantity() {
         return stockQuantity;
     }

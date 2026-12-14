@@ -34,8 +34,9 @@ public class PaymentController {
     @Operation(
             summary = "Create a payment for an order",
             description = "Creates and immediately evaluates a payment for an order belonging to the authenticated user. " +
-                    "The order must be in CREATED status and contain items. An amount at least equal to the order total results " +
-                    "in a COMPLETED payment and moves the order to PROCESSING; a lower amount results in a FAILED payment. " +
+                    "The order must be in CREATED status, contain items, and be within its reservation deadline. " +
+                    "A sufficient amount completes the payment and moves the order to PROCESSING. " +
+                    "A lower amount produces a FAILED payment and keeps the original deadline. " +
                     "The amount is in USD and must be nonnegative with at most 10 integer digits and 2 decimal places. " +
                     "Requires a valid CSRF token. Returns the payment and its URL in the Location header.",
             responses = {

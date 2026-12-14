@@ -30,15 +30,16 @@ public class OrderController {
 
     @Operation(
             summary = "Create an order from the shopping cart",
-            description = "Creates an order in CREATED status from the authenticated user's cart, using the current product prices, " +
-                    "and clears the cart after successful creation. The cart must contain items, and each product must be visible " +
-                    "and have sufficient stock. Requires a valid CSRF token. Returns the order and its URL in the Location header.",
+            description = "Creates a CREATED order from the cart at current prices, reserves stock for 15 minutes, and clears the cart. " +
+                    "The response includes the payment deadline in expiresAt. Only one unpaid order per customer may hold stock. " +
+                    "The cart must contain visible products with sufficient stock. Requires a valid CSRF token. " +
+                    "Returns the order URL in the Location header.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Order created", content = @Content(schema = @Schema(implementation = OrderResponse.class))),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),
                     @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token", content = @Content),
                     @ApiResponse(responseCode = "404", description = "Shopping cart does not exist", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-                    @ApiResponse(responseCode = "409", description = "Cart is empty, a product is unavailable or has insufficient stock, or the request conflicts with a concurrent operation or existing data", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    @ApiResponse(responseCode = "409", description = "An unpaid order already holds stock, the cart is empty, a product is unavailable or has insufficient stock, or the request conflicts with a concurrent operation or existing data", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(
@@ -83,8 +84,8 @@ public class OrderController {
 
     @Operation(
             summary = "Cancel an order",
-            description = "Changes an order belonging to the authenticated user from CREATED to CANCELLED. " +
-                    "Requires a valid CSRF token.",
+            description = "Closes a CREATED order and releases its reserved stock. The order becomes CANCELLED " +
+                    "before its deadline or EXPIRED after its deadline. Requires a valid CSRF token.",
             responses = {
                     @ApiResponse(responseCode = "204", description = "Order cancelled", content = @Content),
                     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content),

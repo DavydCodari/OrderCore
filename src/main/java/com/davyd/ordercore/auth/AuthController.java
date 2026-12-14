@@ -2,6 +2,7 @@ package com.davyd.ordercore.auth;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -39,6 +40,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/auth")
 public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+    private static final String RETRY_AFTER_DESCRIPTION = "Seconds to wait before retrying.";
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
@@ -63,7 +65,12 @@ public class AuthController {
             summary = "Get a CSRF token",
             description = "Returns a CSRF token and its header and parameter names. Keep the session cookie and send the token " +
                     "in the indicated header for state-changing requests. Fetch a new token after login or registration.",
-            responses = @ApiResponse(responseCode = "200", description = "CSRF token retrieved", content = @Content(schema = @Schema(implementation = CsrfToken.class))))
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "CSRF token retrieved", content = @Content(schema = @Schema(implementation = CsrfToken.class))),
+                    @ApiResponse(responseCode = "429", description = "CSRF token request rate limit exceeded", content = @Content,
+                            headers = @Header(name = "Retry-After", description = RETRY_AFTER_DESCRIPTION,
+                                    schema = @Schema(type = "integer", minimum = "1")))
+            })
     @GetMapping("/csrf")
     @PreAuthorize("permitAll()")
     public ResponseEntity<CsrfToken> csrf(@Parameter(hidden = true) CsrfToken csrfToken){
@@ -81,6 +88,9 @@ public class AuthController {
                     @ApiResponse(responseCode = "400", description = "Invalid registration data", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                     @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or client is already authenticated"),
                     @ApiResponse(responseCode = "409", description = "Email already exists or registration conflicts with existing data", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "429", description = "Registration request rate limit exceeded", content = @Content,
+                            headers = @Header(name = "Retry-After", description = RETRY_AFTER_DESCRIPTION,
+                                    schema = @Schema(type = "integer", minimum = "1"))),
                     @ApiResponse(responseCode = "503", description = "Account created, but automatic login failed; log in separately", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
     @PostMapping("/register")
@@ -125,7 +135,10 @@ public class AuthController {
                     @ApiResponse(responseCode = "400", description = "Invalid login request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                     @ApiResponse(responseCode = "401", description = "Invalid email or password", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                     @ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token, or client is already authenticated"),
-                    @ApiResponse(responseCode = "404", description = "Authenticated user no longer exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                    @ApiResponse(responseCode = "404", description = "Authenticated user no longer exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                    @ApiResponse(responseCode = "429", description = "Login request rate limit exceeded", content = @Content,
+                            headers = @Header(name = "Retry-After", description = RETRY_AFTER_DESCRIPTION,
+                                    schema = @Schema(type = "integer", minimum = "1")))
             })
     @PostMapping("/login")
     @PreAuthorize("isAnonymous()")

@@ -21,6 +21,7 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
@@ -40,6 +41,7 @@ public class SecurityConfig {
             UserCredentialsRepository credentialsRepository) throws Exception {
 
         return http
+                .addFilterBefore(new AuthRateLimitFilter(), CsrfFilter.class)
                 .addFilterBefore(new CredentialsExistenceFilter(credentialsRepository), AuthorizationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/auth/csrf", "/product", "/product/{id}").permitAll()

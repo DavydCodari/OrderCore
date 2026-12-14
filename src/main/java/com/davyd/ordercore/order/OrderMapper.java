@@ -13,6 +13,6 @@ public class OrderMapper {
                 .map(item -> new OrderItemResponse(item.getId(), item.getProduct().getId(),
                         item.getQuantity(), item.getPrice(), item.getCreatedAt()))
                 .toList();
-        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getStatus(), itemResponses);
+        return new OrderResponse(order.getId(), order.getCreatedAt(), order.getExpiresAt(), order.getStatus(), itemResponses);
     }
 }

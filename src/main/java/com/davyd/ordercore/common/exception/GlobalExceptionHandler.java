@@ -5,6 +5,7 @@ import com.davyd.ordercore.order.exception.OrderCancellationException;
 import com.davyd.ordercore.order.exception.OrderDeliveryException;
 import com.davyd.ordercore.order.exception.EmptyCartException;
 import com.davyd.ordercore.order.exception.InsufficientStockException;
+import com.davyd.ordercore.order.exception.ActiveOrderException;
 import com.davyd.ordercore.order.exception.ProductUnavailableException;
 import com.davyd.ordercore.payment.exception.PaymentCancellationException;
 import com.davyd.ordercore.payment.exception.PaymentCreationException;
@@ -144,6 +145,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(createErrorResponse(HttpStatus.CONFLICT, exception.getMessage()));
+    }
+
+    @ExceptionHandler(ActiveOrderException.class)
+    public ResponseEntity<ErrorResponse> handleActiveOrder(ActiveOrderException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(createErrorResponse(HttpStatus.CONFLICT, exception.getMessage()));
     }
